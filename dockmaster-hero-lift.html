@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DockMaster AI Pricing Engine</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    /* Custom shadow for vessel cards */
+    .shadow-figma {
+      box-shadow: 0 22px 70px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    /* Dark mode shadow */
+    .dark .shadow-figma {
+      box-shadow: 0 22px 70px 4px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Ping animation */
+    @keyframes ping {
+      75%, 100% {
+        transform: scale(2);
+        opacity: 0;
+      }
+    }
+
+    .animate-ping {
+      animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    /* Fade in animations */
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .fade-in-up {
+      animation: fadeInUp 0.5s ease-out forwards;
+    }
+
+    /* Float animation for pills */
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .float-animation {
+      animation: float 3s ease-in-out infinite;
+    }
+
+    /* Custom scrollbar - light */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 3px;
+    }
+
+    /* Custom scrollbar - dark */
+    .dark ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.5);
+    }
+
+    /* Tight letter spacing for prices */
+    .price-tight {
+      letter-spacing: -0.04em;
+    }
+
+    /* Hover effects */
+    .card-hover {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .card-hover:hover {
+      transform: translateY(-4px) scale(1.01);
+    }
+
+    /* Gradient backgrounds */
+    .gradient-emerald-teal {
+      background: linear-gradient(135deg, #34d399 0%, #14b8a6 100%);
+    }
+
+    .gradient-blue {
+      background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+    }
+
+    .gradient-purple {
+      background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+    }
+
+    /* Tooltip */
+    .tooltip {
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+
+    .tooltip-trigger:hover .tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+  </style>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+</head>
+<body class="bg-slate-50 dark:bg-gray-950 min-h-screen transition-colors duration-300">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Icons
+    const SunIcon = () => (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+        <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+      </svg>
+    );
+
+    const MoonIcon = () => (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+      </svg>
+    );
+
+    const CheckCircleIcon = () => (
+      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+      </svg>
+    );
+
+    const BoatIcon = () => (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+        <path d="M22 18H2a4 4 0 0 0 4 4h12a4 4 0 0 0 4-4Zm-7.5-3c-.9 0-1.5-.5-1.5-1.5s.6-1.5 1.5-1.5 1.5.6 1.5 1.5-.6 1.5-1.5 1.5Zm2 0h3l-1-8h-1m-8 8h-3l1-8h1m5 0v8"/>
+      </svg>
+    );
+
+    const AnchorIcon = () => (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+        <circle cx="12" cy="5" r="3"/><path d="M12 22V8m-7 4H2a10 10 0 0 0 20 0h-3"/>
+      </svg>
+    );
+
+    const ArrowUpIcon = () => (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
+      </svg>
+    );
+
+    const ArrowDownIcon = () => (
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+        <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/>
+      </svg>
+    );
+
+    // Animated Counter
+    function AnimatedCounter({ value, duration = 2000 }) {
+      const [count, setCount] = useState(0);
+
+      useEffect(() => {
+        let start = 0;
+        const end = value;
+        const increment = end / (duration / 16);
+        
+        const timer = setInterval(() => {
+          start += increment;
+          if (start >= end) {
+            setCount(end);
+            clearInterval(timer);
+          } else {
+            setCount(Math.floor(start));
+          }
+        }, 16);
+
+        return () => clearInterval(timer);
+      }, [value, duration]);
+
+      return <span>{count}</span>;
+    }
+
+    const boats = [
+      { id: 1, name: '20ft Pontoon', basePrice: 250, capacity: '8 people', icon: 'boat' },
+      { id: 2, name: '24ft Deck Boat', basePrice: 350, capacity: '10 people', icon: 'boat' },
+      { id: 3, name: '30ft Cabin Cruiser', basePrice: 550, capacity: 'Sleeps 4', icon: 'boat' },
+      { id: 4, name: '40ft Yacht', basePrice: 1200, capacity: 'Sleeps 6', icon: 'boat' },
+      { id: 5, name: '30ft Slip', basePrice: 45, capacity: 'Daily', icon: 'anchor' },
+      { id: 6, name: '40ft Slip', basePrice: 65, capacity: 'Daily', icon: 'anchor' },
+      { id: 7, name: '50ft Slip', basePrice: 85, capacity: 'Daily', icon: 'anchor' },
+      { id: 8, name: 'Jet Ski', basePrice: 120, capacity: '2 people', icon: 'boat' },
+    ];
+
+    function Dashboard() {
+      const [darkMode, setDarkMode] = useState(false);
+      const [occupancy, setOccupancy] = useState(75);
+      const [weather, setWeather] = useState('sunny');
+      const [dayOfWeek, setDayOfWeek] = useState('saturday');
+      const [season, setSeason] = useState('peak');
+      const [events, setEvents] = useState({
+        fishing: false,
+        boatShow: false,
+        holiday: true
+      });
+
+      useEffect(() => {
+        if (darkMode) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }, [darkMode]);
+
+      const calculateAIPrice = (boat) => {
+        let multiplier = 1.0;
+        const reasons = [];
+
+        if (occupancy >= 85) {
+          multiplier += 0.25;
+          reasons.push('High occupancy (85%+)');
+        } else if (occupancy >= 70) {
+          multiplier += 0.15;
+          reasons.push('Good occupancy (70-85%)');
+        } else if (occupancy < 40) {
+          multiplier -= 0.20;
+          reasons.push('Low occupancy discount');
+        }
+
+        if (weather === 'sunny') {
+          multiplier += 0.10;
+          reasons.push('Perfect weather');
+        } else if (weather === 'rainy') {
+          multiplier -= 0.15;
+          reasons.push('Rain discount');
+        } else if (weather === 'stormy') {
+          multiplier -= 0.30;
+          reasons.push('Storm discount');
+        }
+
+        if (dayOfWeek === 'saturday' || dayOfWeek === 'sunday') {
+          multiplier += 0.15;
+          reasons.push('Weekend premium');
+        } else if (dayOfWeek === 'friday') {
+          multiplier += 0.08;
+        } else {
+          multiplier -= 0.10;
+          reasons.push('Weekday discount');
+        }
+
+        if (season === 'peak') {
+          multiplier += 0.12;
+          reasons.push('Peak season');
+        } else if (season === 'shoulder') {
+          multiplier += 0.05;
+        } else {
+          multiplier -= 0.25;
+          reasons.push('Off-season pricing');
+        }
+
+        if (events.fishing || events.boatShow || events.holiday) {
+          multiplier += 0.15;
+          if (events.holiday) reasons.push('Holiday weekend');
+          if (events.fishing) reasons.push('Fishing tournament');
+          if (events.boatShow) reasons.push('Boat show');
+        }
+
+        const aiPrice = Math.round(boat.basePrice * multiplier);
+        const change = aiPrice - boat.basePrice;
+        const changePercent = Math.round((change / boat.basePrice) * 100);
+
+        return {
+          price: aiPrice,
+          change,
+          changePercent,
+          reasons
+        };
+      };
+
+      const pricedBoats = boats.map(boat => ({
+        ...boat,
+        ai: calculateAIPrice(boat)
+      }));
+
+      const totalBaseRevenue = boats.reduce((sum, boat) => sum + boat.basePrice, 0);
+      const totalAIRevenue = pricedBoats.reduce((sum, boat) => sum + boat.ai.price, 0);
+      const liftPercent = Math.round(((totalAIRevenue - totalBaseRevenue) / totalBaseRevenue) * 100);
+      const weeklyBaseRevenue = totalBaseRevenue * 7;
+      const weeklyAIRevenue = totalAIRevenue * 7;
+
+      const intelligenceInsights = [
+        {
+          icon: 'gradient-blue',
+          title: `${dayOfWeek === 'saturday' || dayOfWeek === 'sunday' ? 'Weekend' : 'Weekday'} Premium`,
+          description: `Automatic ${dayOfWeek === 'saturday' || dayOfWeek === 'sunday' ? '+15%' : '-10%'} pricing for ${dayOfWeek}`,
+          time: '2 min ago'
+        },
+        {
+          icon: 'gradient-purple',
+          title: 'Fleet Optimization',
+          description: `AI analyzing ${boats.length} vessels for maximum revenue`,
+          time: '5 min ago'
+        }
+      ];
+
+      const dayOptions = [
+        { value: 'monday', label: 'Mon' },
+        { value: 'tuesday', label: 'Tue' },
+        { value: 'wednesday', label: 'Wed' },
+        { value: 'thursday', label: 'Thu' },
+        { value: 'friday', label: 'Fri' },
+        { value: 'saturday', label: 'Sat' },
+        { value: 'sunday', label: 'Sun' },
+      ];
+
+      return (
+        <div className="min-h-screen flex bg-slate-50 dark:bg-gray-950">
+          {/* Dark Sidebar */}
+          <div className="w-80 bg-slate-950 dark:bg-gray-900 flex flex-col border-r border-slate-800 dark:border-gray-800">
+            {/* Profile Section */}
+            <div className="p-6 border-b border-slate-800 dark:border-gray-800">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white font-bold text-sm">
+                    DM
+                  </div>
+                  <div>
+                    <h2 className="text-white font-bold text-sm">DockMaster AI</h2>
+                    <p className="text-slate-500 text-xs">Pricing Engine</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="p-2 rounded-lg bg-slate-900 dark:bg-gray-800 text-slate-400 hover:text-white transition-colors"
+                >
+                  {darkMode ? <SunIcon /> : <MoonIcon />}
+                </button>
+              </div>
+            </div>
+
+            {/* Controls */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              {/* Occupancy */}
+              <div>
+                <label className="block text-sm font-semibold text-white mb-3">
+                  Current Occupancy
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={occupancy}
+                  onChange={(e) => setOccupancy(parseInt(e.target.value))}
+                  className="w-full h-2 bg-slate-800 dark:bg-gray-800 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                />
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="text-2xl font-black text-emerald-400 price-tight">{occupancy}%</span>
+                  <span className="text-xs font-semibold text-slate-500">
+                    {occupancy >= 85 ? 'High' : occupancy >= 60 ? 'Good' : 'Low'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Weather */}
+              <div>
+                <label className="block text-sm font-semibold text-white mb-3">
+                  Weather
+                </label>
+                <div className="space-y-2">
+                  {['sunny', 'cloudy', 'rainy', 'stormy'].map((w) => (
+                    <button
+                      key={w}
+                      onClick={() => setWeather(w)}
+                      className={`w-full py-2.5 px-4 rounded-lg font-semibold text-sm transition-all text-left ${
+                        weather === w
+                          ? 'bg-slate-800 dark:bg-gray-800 text-white'
+                          : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900 dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      {w.charAt(0).toUpperCase() + w.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Day of Week */}
+              <div>
+                <label className="block text-sm font-semibold text-white mb-3">
+                  Day of Week
+                </label>
+                <div className="bg-slate-900 dark:bg-gray-800 rounded-xl p-1 grid grid-cols-7 gap-1">
+                  {dayOptions.map((option) => (
+                    <button
+                      key={option.value}
+                      onClick={() => setDayOfWeek(option.value)}
+                      className={`py-2 px-1 rounded-lg text-xs font-bold transition-all ${
+                        dayOfWeek === option.value
+                          ? 'bg-emerald-500 text-white'
+                          : 'text-slate-500 hover:text-slate-300'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Season */}
+              <div>
+                <label className="block text-sm font-semibold text-white mb-3">
+                  Season
+                </label>
+                <div className="space-y-2">
+                  {[
+                    { value: 'peak', label: 'Peak', emoji: '🔥' },
+                    { value: 'shoulder', label: 'Shoulder', emoji: '🍂' },
+                    { value: 'offSeason', label: 'Off-Season', emoji: '❄️' }
+                  ].map((s) => (
+                    <button
+                      key={s.value}
+                      onClick={() => setSeason(s.value)}
+                      className={`w-full flex items-center justify-between py-2.5 px-4 rounded-lg font-semibold text-sm transition-all ${
+                        season === s.value
+                          ? 'bg-slate-800 dark:bg-gray-800 text-white'
+                          : 'text-slate-500 hover:text-slate-300 hover:bg-slate-900 dark:hover:bg-gray-800'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span>{s.emoji}</span>
+                        <span>{s.label}</span>
+                      </span>
+                      {season === s.value && (
+                        <span className="text-xs text-emerald-400">Active</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Events */}
+              <div>
+                <label className="block text-sm font-semibold text-white mb-3">
+                  Events
+                </label>
+                <div className="space-y-2">
+                  {[
+                    { key: 'holiday', label: '🎉 Holiday' },
+                    { key: 'fishing', label: '🎣 Tournament' },
+                    { key: 'boatShow', label: '⛵ Boat Show' }
+                  ].map((event) => (
+                    <button
+                      key={event.key}
+                      onClick={() => setEvents({...events, [event.key]: !events[event.key]})}
+                      className={`w-full flex items-center justify-between py-2.5 px-4 rounded-lg transition-all ${
+                        events[event.key]
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-slate-900 dark:bg-gray-800 text-slate-500 hover:text-slate-300'
+                      }`}
+                    >
+                      <span className="text-sm font-semibold">{event.label}</span>
+                      <div className={`w-10 h-5 rounded-full transition-colors ${
+                        events[event.key] ? 'bg-white/30' : 'bg-slate-700 dark:bg-gray-700'
+                      }`}>
+                        <div 
+                          className="w-4 h-4 bg-white rounded-full shadow-sm m-0.5 transition-transform"
+                          style={{ transform: events[event.key] ? 'translateX(20px)' : 'translateX(0)' }}
+                        />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Content */}
+          <div className="flex-1 overflow-y-auto">
+            <div className="p-8 max-w-7xl mx-auto">
+              {/* Header */}
+              <div className="mb-8 fade-in-up">
+                <h1 className="text-4xl font-black text-slate-900 dark:text-white mb-2">
+                  Live Pricing Dashboard
+                </h1>
+                <p className="text-slate-600 dark:text-gray-400 font-medium">
+                  Adjust variables on the left, watch prices update instantly
+                </p>
+              </div>
+
+              {/* MASSIVE Revenue Lift Hero Section */}
+              <div className="mb-8 bg-white dark:bg-gray-900 rounded-3xl p-10 shadow-figma fade-in-up">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-3 w-3">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                    </span>
+                    <h2 className="text-lg font-bold text-slate-600 dark:text-gray-400 uppercase tracking-wider">
+                      Revenue Lift
+                    </h2>
+                  </div>
+                  <span className="text-xs px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 rounded-full font-bold">
+                    Live
+                  </span>
+                </div>
+                
+                <div className="flex items-end justify-between mb-8">
+                  <div>
+                    <div className="text-8xl font-black text-emerald-600 dark:text-emerald-400 mb-3 price-tight">
+                      +<AnimatedCounter value={liftPercent} />%
+                    </div>
+                    <p className="text-xl font-semibold text-slate-600 dark:text-gray-400">vs static pricing</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-slate-500 dark:text-gray-500 mb-1">Weekly Impact</p>
+                    <p className="text-4xl font-black text-emerald-600 dark:text-emerald-400 price-tight">
+                      +${((weeklyAIRevenue - weeklyBaseRevenue) / 1000).toFixed(1)}k
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-6">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-slate-500 dark:text-gray-500 uppercase">Static</span>
+                      <span className="text-lg font-bold text-slate-700 dark:text-gray-300">
+                        ${(weeklyBaseRevenue / 1000).toFixed(1)}k
+                      </span>
+                    </div>
+                    <div className="h-4 bg-slate-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-slate-400 dark:bg-gray-600 rounded-full" style={{ width: '100%' }} />
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 uppercase">AI Dynamic</span>
+                      <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                        ${(weeklyAIRevenue / 1000).toFixed(1)}k
+                      </span>
+                    </div>
+                    <div className="h-4 bg-slate-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-emerald-500 rounded-full"
+                        style={{ width: `${(weeklyAIRevenue / weeklyBaseRevenue) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Floating AI Insight Pills */}
+              <div className="mb-8 space-y-4">
+                {intelligenceInsights.map((insight, index) => (
+                  <div
+                    key={index}
+                    className="bg-white dark:bg-gray-900 rounded-full px-6 py-4 shadow-xl flex items-center gap-4 float-animation card-hover fade-in-up"
+                    style={{ animationDelay: `${0.2 + (index * 0.1)}s` }}
+                  >
+                    <div className={`w-12 h-12 rounded-full ${insight.icon} flex items-center justify-center flex-shrink-0 text-white`}>
+                      <CheckCircleIcon />
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">{insight.title}</h4>
+                      <p className="text-xs text-slate-600 dark:text-gray-400 font-medium">{insight.description}</p>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-400 dark:text-gray-500">{insight.time}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Vessel Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {pricedBoats.map((boat, index) => (
+                  <div
+                    key={boat.id}
+                    className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-figma card-hover cursor-pointer tooltip-trigger relative fade-in-up"
+                    style={{ animationDelay: `${0.4 + (index * 0.05)}s` }}
+                  >
+                    {/* Tooltip */}
+                    <div className="tooltip absolute -top-2 left-1/2 transform -translate-x-1/2 -translate-y-full z-50 px-4 py-3 bg-slate-900 dark:bg-gray-800 text-white rounded-xl shadow-xl w-64">
+                      <div className="text-xs font-bold mb-2">Why this price?</div>
+                      <ul className="text-xs space-y-1">
+                        {boat.ai.reasons.slice(0, 3).map((reason, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <span className="text-emerald-400">•</span>
+                            <span className="text-slate-300 dark:text-gray-300">{reason}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 rotate-45 w-2 h-2 bg-slate-900 dark:bg-gray-800"></div>
+                    </div>
+
+                    <div className="flex items-start justify-between mb-6">
+                      <div className="flex items-center gap-3 text-slate-700 dark:text-gray-300">
+                        {boat.icon === 'boat' ? <BoatIcon /> : <AnchorIcon />}
+                        <div>
+                          <h3 className="font-bold text-slate-900 dark:text-white text-base">{boat.name}</h3>
+                          <p className="text-xs text-slate-400 dark:text-gray-500 font-medium">{boat.capacity}</p>
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-black flex items-center gap-1 ${
+                        boat.ai.changePercent > 0
+                          ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400'
+                          : boat.ai.changePercent < 0
+                          ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400'
+                          : 'bg-slate-50 dark:bg-gray-800 text-slate-600 dark:text-gray-400'
+                      }`}>
+                        {boat.ai.changePercent > 0 && <ArrowUpIcon />}
+                        {boat.ai.changePercent < 0 && <ArrowDownIcon />}
+                        <span>{Math.abs(boat.ai.changePercent)}%</span>
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 mb-6">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xs font-medium text-slate-400 dark:text-gray-500">Base Price</span>
+                        <span className="text-sm font-medium text-slate-300 dark:text-gray-600 line-through">
+                          ${boat.basePrice}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">AI Optimized</span>
+                        <span className="text-3xl font-black text-slate-900 dark:text-white price-tight">
+                          ${boat.ai.price}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-100 dark:border-gray-800">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-gray-500">Daily Impact</span>
+                        <span className={`font-black text-sm ${
+                          boat.ai.changePercent > 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-red-600 dark:text-red-400'
+                        }`}>
+                          {boat.ai.change > 0 ? '+' : ''}{boat.ai.change > 0 ? '$' : '-$'}{Math.abs(boat.ai.change)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<Dashboard />, document.getElementById('root'));
+  </script>
+</body>
+</html>
